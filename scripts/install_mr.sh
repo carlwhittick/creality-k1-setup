@@ -56,55 +56,47 @@ exit_on_error() {
 # Force kill all processes - AGGRESSIVE CLEANUP
 force_cleanup() {
     print_status "Performing aggressive cleanup of existing services"
-    
-    # Kill all Moonraker processes - find them by various methods
+
+    set +e  # Disable immediate exit on error
+
     log "Terminating all Moonraker instances..."
-    
-    # Method 1: Kill by name pattern
-    ps | grep -v grep | grep -E 'moonraker|python.*moonraker' | while read line; do
-        pid=$(echo $line | awk '{print $1}')
+
+    moonraker_pids=$(ps | grep -v grep | grep -E 'moonraker|python.*moonraker' | awk '{print $1}')
+    for pid in $moonraker_pids; do
         log "Found process PID $pid, terminating..."
-        kill -9 $pid 2>/dev/null || true
+        kill -9 "$pid" 2>/dev/null
     done
-    
-    # Method 2: Kill all python processes that might be running moonraker
-    ps | grep -v grep | grep python | grep -v "$0" | while read line; do
-        pid=$(echo $line | awk '{print $1}')
-        cmdline=$(cat /proc/$pid/cmdline 2>/dev/null || echo "")
-        if echo "$cmdline" | grep -q moonraker; then
+
+    log "Checking python processes for moonraker..."
+    for pid in $(ps | grep -v grep | grep python | awk '{print $1}'); do
+        cmdline=$(cat /proc/$pid/cmdline 2>/dev/null)
+        echo "$cmdline" | grep -q moonraker && {
             log "Found python moonraker PID $pid, terminating..."
-            kill -9 $pid 2>/dev/null || true
-        fi
+            kill -9 "$pid" 2>/dev/null
+        }
     done
-    
-    # Kill all Nginx processes
+
     log "Terminating all Nginx instances..."
-    ps | grep -v grep | grep nginx | while read line; do
-        pid=$(echo $line | awk '{print $1}')
+    for pid in $(ps | grep -v grep | grep nginx | awk '{print $1}'); do
         log "Found nginx PID $pid, terminating..."
-        kill -9 $pid 2>/dev/null || true
+        kill -9 "$pid" 2>/dev/null
     done
-    
-    # Wait for processes to die
+
     sleep 2
-    
-    # Clean up remaining PIDs using killall as backup
-    killall -9 moonraker 2>/dev/null || true
-    killall -9 nginx 2>/dev/null || true
-    
-    # Clean up temporary files
+
+    killall -9 moonraker 2>/dev/null
+    killall -9 nginx 2>/dev/null
+
     log "Removing temporary files"
-    rm -rf "${TMPDIR:?}"/* 2>/dev/null || true
-    rm -rf /root/.cache/pip 2>/dev/null || true
+    rm -rf "${TMPDIR:?}"/* 2>/dev/null
+    rm -rf /root/.cache/pip 2>/dev/null
     mkdir -p "${TMPDIR}"
-    
-    # Clean up any stale PID files
-    rm -f /var/run/moonraker.pid 2>/dev/null || true
-    rm -f /var/run/nginx.pid 2>/dev/null || true
-    
-    # Give processes time to fully terminate
+
+    rm -f /var/run/moonraker.pid /var/run/nginx.pid 2>/dev/null
+
     sleep 3
-    
+
+    set -e  # Re-enable exit on error
     log "Cleanup completed"
 }
 
