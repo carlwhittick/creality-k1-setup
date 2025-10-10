@@ -440,6 +440,7 @@ install_ui_files() {
 start_moonraker() {
     print_status "Starting Moonraker"
     
+    log "${USR_DATA}/start_moonraker.sh"
     "${USR_DATA}/start_moonraker.sh"
     
     # Check if Moonraker started

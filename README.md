@@ -13,7 +13,7 @@ A simple guide to install Mainsail and Fluidd on your Creality K1 or K1-Max 3D p
 2. **Run this single command**
 
    ```
-   wget -O - https://raw.githubusercontent.com/Mariusjuvet1/creality-k1-setup/main/easy_install.sh | sh
+   wget -O - https://raw.githubusercontent.com/carlwhittick/creality-k1-setup/main/easy_install.sh | sh
    ```
 
    That's it! The script will handle everything else.
