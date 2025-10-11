@@ -430,16 +430,72 @@ create_moonraker_service() {
     cat > "${USR_DATA}/start_moonraker.sh" << 'EOF'
 #!/bin/sh
 
-# Kill any existing Moonraker process
-ps | grep moonraker | grep -v grep | awk '{print $1}' | xargs -r kill -9
-ps | grep python | grep moonraker | grep -v grep | awk '{print $1}' | xargs -r kill -9
-sleep 1
+# Set up environment
+export PATH=$PATH:/opt/bin:/opt/sbin
 
-# Start Moonraker
-cd /usr/data/moonraker
-python3 /usr/data/moonraker/moonraker/moonraker.py -d /usr/data/printer_data > /usr/data/printer_data/logs/moonraker.log 2>&1 &
+# Function to log messages
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1"
+}
 
-echo "Moonraker started!"
+# Check if Moonraker directory exists
+if [ ! -d "/usr/data/moonraker" ]; then
+    log "ERROR: Moonraker directory not found at /usr/data/moonraker"
+    exit 1
+fi
+
+# Check if Moonraker Python file exists
+if [ ! -f "/usr/data/moonraker/moonraker/moonraker.py" ]; then
+    log "ERROR: Moonraker Python file not found"
+    exit 1
+fi
+
+# Check if virtual environment exists
+if [ ! -d "/usr/data/moonraker-env" ]; then
+    log "WARNING: Virtual environment not found, using system Python"
+    PYTHON_CMD="python3"
+else
+    log "Using virtual environment"
+    PYTHON_CMD="/usr/data/moonraker-env/bin/python"
+fi
+
+# Create logs directory if it doesn't exist
+mkdir -p /usr/data/printer_data/logs
+
+# Kill any existing Moonraker processes (but not this script)
+log "Stopping any existing Moonraker processes..."
+moonraker_pids=$(ps | grep -v grep | grep -E 'moonraker|python.*moonraker' | awk '{print $1}')
+for pid in $moonraker_pids; do
+    # Don't kill this script's PID
+    if [ "$pid" != "$$" ]; then
+        log "Terminating Moonraker process PID $pid"
+        kill -9 "$pid" 2>/dev/null
+    fi
+done
+
+sleep 2
+
+# Start Moonraker with proper error handling
+log "Starting Moonraker..."
+cd /usr/data/moonraker || {
+    log "ERROR: Failed to change to Moonraker directory"
+    exit 1
+}
+
+# Start Moonraker in background with proper logging
+nohup $PYTHON_CMD /usr/data/moonraker/moonraker/moonraker.py -d /usr/data/printer_data > /usr/data/printer_data/logs/moonraker.log 2>&1 &
+MOONRAKER_PID=$!
+
+# Wait a moment and check if it started
+sleep 3
+
+if ps | grep -q "$MOONRAKER_PID"; then
+    log "Moonraker started successfully with PID $MOONRAKER_PID"
+    echo "Moonraker PID: $MOONRAKER_PID" > /usr/data/printer_data/logs/moonraker.pid
+else
+    log "ERROR: Moonraker failed to start. Check logs at /usr/data/printer_data/logs/moonraker.log"
+    exit 1
+fi
 EOF
 
     chmod +x "${USR_DATA}/start_moonraker.sh"
