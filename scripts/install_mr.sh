@@ -26,6 +26,65 @@ log() {
     echo "$@" | tee -a "${SCRIPT_LOG}"
 }
 
+# Function to create temporary swap file
+create_swap_file() {
+    log "Creating temporary swap file for additional memory..."
+    
+    # Check if swap is already active
+    if [ -f /proc/swaps ] && grep -q swap /proc/swaps; then
+        log "Swap is already active, skipping swap file creation."
+        return 0
+    fi
+    
+    # Create 512MB swap file
+    SWAP_SIZE="512M"
+    SWAP_FILE="/tmp/install_swap"
+    
+    log "Creating ${SWAP_SIZE} swap file at ${SWAP_FILE}..."
+    dd if=/dev/zero of="${SWAP_FILE}" bs=1M count=512 2>/dev/null || {
+        log "Warning: Failed to create swap file, continuing without swap"
+        return 1
+    }
+    
+    # Set proper permissions
+    chmod 600 "${SWAP_FILE}"
+    
+    # Create swap
+    mkswap "${SWAP_FILE}" || {
+        log "Warning: Failed to format swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
+        return 1
+    }
+    
+    # Activate swap
+    swapon "${SWAP_FILE}" || {
+        log "Warning: Failed to activate swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
+        return 1
+    }
+    
+    log "Swap file created and activated successfully."
+    return 0
+}
+
+# Function to remove temporary swap file
+remove_swap_file() {
+    log "Cleaning up temporary swap file..."
+    
+    SWAP_FILE="/tmp/install_swap"
+    
+    if [ -f "${SWAP_FILE}" ]; then
+        # Deactivate swap if active
+        if [ -f /proc/swaps ] && grep -q "${SWAP_FILE}" /proc/swaps; then
+            swapoff "${SWAP_FILE}" 2>/dev/null || log "Warning: Failed to deactivate swap file"
+        fi
+        
+        # Remove swap file
+        rm -f "${SWAP_FILE}" || log "Warning: Failed to remove swap file"
+        log "Swap file cleanup completed."
+    fi
+}
+
 # Create directories
 mkdir -p "${TMPDIR}"
 mkdir -p "${CONFIG_DIR}"
@@ -474,6 +533,9 @@ start_nginx() {
 main() {
     print_status "Starting automated installation of Moonraker, Nginx, and UI files for Creality K1"
     
+    # Create temporary swap file for additional memory
+    create_swap_file
+    
     # Run all installation steps
     force_cleanup
     install_moonraker
@@ -497,6 +559,9 @@ main() {
     log "Installation log saved to: ${SCRIPT_LOG}"
     log ""
     log "Enjoy!"
+    
+    # Clean up temporary swap file
+    remove_swap_file
 }
 
 # Execute main function

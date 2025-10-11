@@ -22,6 +22,68 @@ step() {
     echo "====================================================================="
 }
 
+# Function to create temporary swap file
+create_swap_file() {
+    echo "Creating temporary swap file for additional memory..."
+    
+    # Check if swap is already active
+    if [ -f /proc/swaps ] && grep -q swap /proc/swaps; then
+        echo "Swap is already active, skipping swap file creation."
+        return 0
+    fi
+    
+    # Create 512MB swap file
+    SWAP_SIZE="512M"
+    SWAP_FILE="/tmp/install_swap"
+    
+    echo "Creating ${SWAP_SIZE} swap file at ${SWAP_FILE}..."
+    dd if=/dev/zero of="${SWAP_FILE}" bs=1M count=512 2>/dev/null || {
+        echo "Warning: Failed to create swap file, continuing without swap"
+        return 1
+    }
+    
+    # Set proper permissions
+    chmod 600 "${SWAP_FILE}"
+    
+    # Create swap
+    mkswap "${SWAP_FILE}" || {
+        echo "Warning: Failed to format swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
+        return 1
+    }
+    
+    # Activate swap
+    swapon "${SWAP_FILE}" || {
+        echo "Warning: Failed to activate swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
+        return 1
+    }
+    
+    echo "Swap file created and activated successfully."
+    return 0
+}
+
+# Function to remove temporary swap file
+remove_swap_file() {
+    echo "Cleaning up temporary swap file..."
+    
+    SWAP_FILE="/tmp/install_swap"
+    
+    if [ -f "${SWAP_FILE}" ]; then
+        # Deactivate swap if active
+        if [ -f /proc/swaps ] && grep -q "${SWAP_FILE}" /proc/swaps; then
+            swapoff "${SWAP_FILE}" 2>/dev/null || echo "Warning: Failed to deactivate swap file"
+        fi
+        
+        # Remove swap file
+        rm -f "${SWAP_FILE}" || echo "Warning: Failed to remove swap file"
+        echo "Swap file cleanup completed."
+    fi
+}
+
+step "Creating temporary swap file for additional memory"
+create_swap_file
+
 step "Checking internet connection"
 ping -c 1 google.com > /dev/null 2>&1
 if [ $? -ne 0 ]; then
@@ -92,3 +154,6 @@ echo "- Mainsail: http://your_printer_ip:4409"
 echo "- Fluidd: http://your_printer_ip:4408"
 echo ""
 echo "Thank you for using this installer."
+
+step "Cleaning up temporary swap file"
+remove_swap_file
