@@ -567,21 +567,52 @@ start_moonraker() {
     fi
 }
 
-# Start Nginx
+# Install and start Nginx
 start_nginx() {
-    print_status "Starting Nginx"
+    print_status "Installing and starting Nginx"
+    
+    # Check if Nginx is installed
+    if [ ! -f "/opt/sbin/nginx" ]; then
+        log "Nginx not found, installing via Entware..."
+        opkg install nginx || {
+            log "ERROR: Failed to install Nginx via Entware"
+            log "Please ensure Entware is properly installed and try again"
+            return 1
+        }
+        log "Nginx installed successfully"
+    else
+        log "Nginx already installed"
+    fi
+    
+    # Check if Nginx configuration exists
+    if [ ! -f "/opt/etc/nginx/nginx.conf" ]; then
+        log "ERROR: Nginx configuration not found at /opt/etc/nginx/nginx.conf"
+        log "Please run the installation script to create the configuration"
+        return 1
+    fi
+    
+    # Test Nginx configuration
+    log "Testing Nginx configuration..."
+    /opt/sbin/nginx -t || {
+        log "ERROR: Nginx configuration test failed"
+        return 1
+    }
     
     # Start Nginx
-    log "Starting Nginx"
-    /opt/sbin/nginx
+    log "Starting Nginx..."
+    /opt/sbin/nginx || {
+        log "ERROR: Failed to start Nginx"
+        return 1
+    }
     
     # Check if Nginx started
-    sleep 1
+    sleep 2
     if ps | grep nginx | grep -v grep >/dev/null; then
         log "Nginx started successfully!"
+        log "Nginx is running on ports 4408 (Fluidd) and 4409 (Mainsail)"
     else
-        log "Warning: Nginx may not have started properly. Testing configuration..."
-        /opt/sbin/nginx -t
+        log "ERROR: Nginx failed to start. Check logs for details."
+        return 1
     fi
 }
 

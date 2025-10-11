@@ -44,15 +44,15 @@ fi
 mkdir -p /usr/data/printer_data/logs
 
 # Kill any existing Moonraker processes (but not this script)
-# log "Stopping any existing Moonraker processes..."
-# moonraker_pids=$(ps | grep -v grep | grep -E 'moonraker|python.*moonraker' | awk '{print $1}')
-# for pid in $moonraker_pids; do
-#     # Don't kill this script's PID
-#     if [ "$pid" != "$$" ]; then
-#         log "Terminating Moonraker process PID $pid"
-#         kill -9 "$pid" 2>/dev/null
-#     fi
-# done
+log "Stopping any existing Moonraker processes..."
+moonraker_pids=$(ps | grep -v grep | grep -E 'moonraker|python.*moonraker' | awk '{print $1}')
+for pid in $moonraker_pids; do
+    # Don't kill this script's PID
+    if [ "$pid" != "$$" ]; then
+        log "Terminating Moonraker process PID $pid"
+        kill -9 "$pid" 2>/dev/null
+    fi
+done
 
 sleep 2
 
