@@ -183,7 +183,12 @@ install_moonraker() {
     if [ ! -f "${MOONRAKER_DIR}/moonraker/moonraker.py" ]; then
         log "Clone is incomplete, downloading Moonraker tarball instead"
         rm -rf "${MOONRAKER_DIR}" "${TMPDIR}/moonraker-master" "${TMPDIR}/moonraker.tar.gz"
-        wget --no-check-certificate -O "${TMPDIR}/moonraker.tar.gz" https://github.com/Arksine/moonraker/archive/refs/heads/master.tar.gz || exit_on_error "Failed to download Moonraker tarball"
+        # BusyBox wget's TLS is rejected by github.com, so use Entware curl
+        if [ ! -x /opt/bin/curl ]; then
+            log "Installing curl via Entware"
+            /opt/bin/opkg update && /opt/bin/opkg install curl ca-bundle || exit_on_error "Failed to install curl"
+        fi
+        /opt/bin/curl -fsSL -o "${TMPDIR}/moonraker.tar.gz" https://github.com/Arksine/moonraker/archive/refs/heads/master.tar.gz || exit_on_error "Failed to download Moonraker tarball"
         tar -xzf "${TMPDIR}/moonraker.tar.gz" -C "${TMPDIR}" || exit_on_error "Failed to extract Moonraker tarball"
         mv "${TMPDIR}/moonraker-master" "${MOONRAKER_DIR}" || exit_on_error "Failed to move Moonraker into place"
         rm -f "${TMPDIR}/moonraker.tar.gz"
@@ -514,53 +519,31 @@ EOF
     log "Moonraker service script created at ${USR_DATA}/start_moonraker.sh"
 }
 
-# Install UI files - USE GIT CLONE 
+# Download a release zip and unpack it into a UI directory
+install_ui_release() {
+    name="$1"; url="$2"; dest="$3"
+    log "Installing ${name} UI..."
+    rm -rf "${dest:?}"/*
+    mkdir -p "${dest}"
+    if /opt/bin/curl -fsSL -o "${TMPDIR}/${name}.zip" "${url}" && unzip -oq "${TMPDIR}/${name}.zip" -d "${dest}"; then
+        log "${name} UI files installed successfully"
+    else
+        log "Failed to download ${name}, creating placeholder"
+        echo "<!DOCTYPE html><html><head><title>${name} not installed</title></head><body><h1>${name} UI not installed</h1><p>Download failed. Please check your internet connection.</p></body></html>" > "${dest}/index.html"
+    fi
+    rm -f "${TMPDIR}/${name}.zip"
+}
+
+# Install UI files from prebuilt release zips (the git repos are unbuilt source)
 install_ui_files() {
-    print_status "Installing UI files via git clone"
-    
-    # Create temporary directory
-    TEMP_CLONE="/usr/data/tmp"
-    mkdir -p "${TEMP_CLONE}"
-    
-    # Install Mainsail
-    log "Installing Mainsail UI..."
-    rm -rf "${MAINSAIL_DIR}"/*
-    cd "${TEMP_CLONE}"
-    log "Cloning Mainsail repository..."
-    
-    if git clone --depth=1 https://github.com/mainsail-crew/mainsail.git; then
-        if [ -d "${TEMP_CLONE}/mainsail" ]; then
-            # Check if dist directory exists (for production builds)
-            if [ -d "${TEMP_CLONE}/mainsail/dist" ]; then
-                cp -r "${TEMP_CLONE}/mainsail/dist/"* "${MAINSAIL_DIR}/"
-            else
-                # Copy all files if no dist directory
-                cp -r "${TEMP_CLONE}/mainsail/"* "${MAINSAIL_DIR}/"
-            fi
-            rm -rf "${TEMP_CLONE}/mainsail"
-            log "Mainsail UI files installed successfully"
-        fi
-    else
-        log "Failed to clone Mainsail repository, will create minimal placeholder"
-        echo "<!DOCTYPE html><html><head><title>Mainsail not installed</title></head><body><h1>Mainsail UI not installed</h1><p>Git clone failed. Please check your internet connection.</p></body></html>" > "${MAINSAIL_DIR}/index.html"
-    fi
-    
-    # Install Fluidd
-    log "Installing Fluidd UI..."
-    rm -rf "${FLUIDD_DIR}"/*
-    cd "${TEMP_CLONE}"
-    log "Cloning Fluidd repository..."
-    
-    if git clone --depth=1 https://github.com/fluidd-core/fluidd.git; then
-        if [ -d "${TEMP_CLONE}/fluidd" ]; then
-            cp -r "${TEMP_CLONE}/fluidd/"* "${FLUIDD_DIR}/"
-            rm -rf "${TEMP_CLONE}/fluidd"
-            log "Fluidd UI files installed successfully"
-        fi
-    else
-        log "Failed to clone Fluidd repository, will create minimal placeholder"
-        echo "<!DOCTYPE html><html><head><title>Fluidd not installed</title></head><body><h1>Fluidd UI not installed</h1><p>Git clone failed. Please check your internet connection.</p></body></html>" > "${FLUIDD_DIR}/index.html"
-    fi
+    print_status "Installing UI files"
+
+    # BusyBox wget's TLS is rejected by github.com, so use Entware curl
+    [ -x /opt/bin/curl ] || /opt/bin/opkg install curl ca-bundle || exit_on_error "Failed to install curl"
+    command -v unzip >/dev/null || /opt/bin/opkg install unzip || exit_on_error "Failed to install unzip"
+
+    install_ui_release Mainsail https://github.com/mainsail-crew/mainsail/releases/latest/download/mainsail.zip "${MAINSAIL_DIR}"
+    install_ui_release Fluidd https://github.com/fluidd-core/fluidd/releases/latest/download/fluidd.zip "${FLUIDD_DIR}"
 }
 
 # Start Moonraker
