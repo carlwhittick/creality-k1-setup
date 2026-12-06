@@ -404,6 +404,12 @@ http {
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         }
+        
+        # Creality's camera server (mjpg-streamer) listens on 8080
+        location /webcam/ {
+            proxy_pass http://127.0.0.1:8080/;
+            proxy_buffering off;
+        }
     }
     
     # Serve Mainsail on its own port
@@ -435,6 +441,12 @@ http {
             proxy_set_header Host $http_host;
             proxy_set_header X-Real-IP $remote_addr;
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+        
+        # Creality's camera server (mjpg-streamer) listens on 8080
+        location /webcam/ {
+            proxy_pass http://127.0.0.1:8080/;
+            proxy_buffering off;
         }
     }
     
