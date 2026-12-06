@@ -259,9 +259,19 @@ EOF
         ln -sf $(which pip3) "${VENV_DIR}/bin/pip3"
     }
     
-    # Install minimal dependencies
-    log "Installing minimal Python dependencies..."
-    pip3 install tornado==6.1 pyserial pillow --no-cache-dir || log "Warning: Some dependencies failed to install, but we'll continue anyway"
+    # The K1 has no compiler, so Moonraker's compiled deps (tornado, pillow,
+    # streaming-form-data) come from the system site-packages. dbus-fast is
+    # not needed because dbus_manager.py is stubbed. Install only the
+    # pure-python deps; installing the full requirements file makes pip try
+    # to build the compiled ones and roll everything back.
+    log "Installing Moonraker pure-python dependencies..."
+    "${VENV_DIR}/bin/python" -m pip install --upgrade 'pip<25.1' || log "Warning: Failed to upgrade venv pip"
+    "${VENV_DIR}/bin/python" -m pip install --no-cache-dir \
+        distro==1.9.0 inotify-simple==2.0.1 libnacl==2.1.0 paho-mqtt==2.1.0 \
+        jinja2==3.1.6 ldap3==2.9.1 python-periphery==2.4.1 \
+        'importlib_metadata>=6.7,<=9.0' 'apprise>=1.9.3,<=1.13.0' \
+        preprocess-cancellation==0.2.1 || exit_on_error "Failed to install Moonraker Python dependencies"
+    "${VENV_DIR}/bin/python" -c "import tornado, PIL, streaming_form_data" || exit_on_error "System Python is missing tornado, pillow or streaming_form_data"
     
     log "Python virtual environment set up successfully"
 }
@@ -519,6 +529,45 @@ EOF
     log "Moonraker service script created at ${USR_DATA}/start_moonraker.sh"
 }
 
+# Start Moonraker and Nginx at boot. The name must not contain "moonraker"
+# or "nginx": start_moonraker.sh and force_cleanup kill anything matching those.
+create_boot_script() {
+    print_status "Creating boot script"
+
+    rm -f /etc/init.d/S99moonraker /etc/init.d/S99nginx
+    cat > /etc/init.d/S99webui << 'EOF'
+#!/bin/sh
+# Start Moonraker and Nginx for Mainsail/Fluidd
+
+case "$1" in
+    start|restart|"")
+        # Entware's /opt can come up late; wait for it
+        i=0
+        while [ ! -x /opt/sbin/nginx ] && [ $i -lt 30 ]; do
+            sleep 1
+            i=$((i + 1))
+        done
+        /usr/data/start_moonraker.sh
+        /opt/sbin/nginx -s stop 2>/dev/null
+        /opt/sbin/nginx
+        ;;
+    stop)
+        /opt/sbin/nginx -s stop 2>/dev/null
+        for pid in $(ps | grep -v grep | grep 'moonraker.py' | awk '{print $1}'); do
+            kill "$pid"
+        done
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac
+EOF
+
+    chmod +x /etc/init.d/S99webui
+    log "Boot script created at /etc/init.d/S99webui"
+}
+
 # Download a release zip and unpack it into a UI directory
 install_ui_release() {
     name="$1"; url="$2"; dest="$3"
@@ -625,6 +674,7 @@ main() {
     create_moonraker_config
     create_nginx_config
     create_moonraker_service
+    create_boot_script
     install_ui_files
     
     # Start services
