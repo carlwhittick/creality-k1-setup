@@ -286,14 +286,11 @@ create_moonraker_config() {
 host: 0.0.0.0
 port: 7125
 klippy_uds_address: /tmp/klippy_uds
-# Disable dbus_manager to avoid dependency issues
-disabled_components: ["dbus_manager"]
 max_upload_size: 1024
 
 [file_manager]
 queue_gcode_uploads: False
 enable_object_processing: False
-enable_inotify_warnings: True
 
 [database]
 #enable_database_debug: False
@@ -332,6 +329,8 @@ trusted_clients:
 [update_manager]
 channel: dev
 refresh_interval: 168
+# buildroot has no system package manager for Moonraker to drive
+enable_system_updates: False
 
 [update_manager mainsail]
 type: web
