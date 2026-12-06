@@ -38,11 +38,12 @@ create_swap_file() {
     
     # Create 512MB swap file
     SWAP_SIZE="512M"
-    SWAP_FILE="/tmp/install_swap"
+    SWAP_FILE="/usr/data/install_swap"
     
     log "Creating ${SWAP_SIZE} swap file at ${SWAP_FILE}..."
     dd if=/dev/zero of="${SWAP_FILE}" bs=1M count=512 2>/dev/null || {
         log "Warning: Failed to create swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
         return 1
     }
     
@@ -71,7 +72,7 @@ create_swap_file() {
 remove_swap_file() {
     log "Cleaning up temporary swap file..."
     
-    SWAP_FILE="/tmp/install_swap"
+    SWAP_FILE="/usr/data/install_swap"
     
     if [ -f "${SWAP_FILE}" ]; then
         # Deactivate swap if active
@@ -176,8 +177,19 @@ install_moonraker() {
     
     # Clone with --depth=1 to minimize disk usage
     log "Cloning Moonraker repository"
-    git clone --depth=1 https://github.com/Arksine/moonraker.git "${MOONRAKER_DIR}" || exit_on_error "Failed to clone Moonraker"
-    
+    git clone --depth=1 https://github.com/Arksine/moonraker.git "${MOONRAKER_DIR}" || log "Warning: git clone failed"
+
+    # git on the K1 can exit 0 without checking anything out, so verify
+    if [ ! -f "${MOONRAKER_DIR}/moonraker/moonraker.py" ]; then
+        log "Clone is incomplete, downloading Moonraker tarball instead"
+        rm -rf "${MOONRAKER_DIR}" "${TMPDIR}/moonraker-master" "${TMPDIR}/moonraker.tar.gz"
+        wget --no-check-certificate -O "${TMPDIR}/moonraker.tar.gz" https://github.com/Arksine/moonraker/archive/refs/heads/master.tar.gz || exit_on_error "Failed to download Moonraker tarball"
+        tar -xzf "${TMPDIR}/moonraker.tar.gz" -C "${TMPDIR}" || exit_on_error "Failed to extract Moonraker tarball"
+        mv "${TMPDIR}/moonraker-master" "${MOONRAKER_DIR}" || exit_on_error "Failed to move Moonraker into place"
+        rm -f "${TMPDIR}/moonraker.tar.gz"
+    fi
+    [ -f "${MOONRAKER_DIR}/moonraker/moonraker.py" ] || exit_on_error "Moonraker source missing after download"
+
     log "Moonraker installed successfully"
     
     # Fix dbus_manager.py to avoid dependency issues
@@ -621,7 +633,7 @@ main() {
     print_status "Starting automated installation of Moonraker, Nginx, and UI files for Creality K1"
     
     # Create temporary swap file for additional memory
-    create_swap_file
+    create_swap_file || true
     
     # Run all installation steps
     force_cleanup

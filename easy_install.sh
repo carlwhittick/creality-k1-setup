@@ -34,11 +34,12 @@ create_swap_file() {
     
     # Create 512MB swap file
     SWAP_SIZE="512M"
-    SWAP_FILE="/tmp/install_swap"
+    SWAP_FILE="/usr/data/install_swap"
     
     echo "Creating ${SWAP_SIZE} swap file at ${SWAP_FILE}..."
     dd if=/dev/zero of="${SWAP_FILE}" bs=1M count=512 2>/dev/null || {
         echo "Warning: Failed to create swap file, continuing without swap"
+        rm -f "${SWAP_FILE}"
         return 1
     }
     
@@ -67,7 +68,7 @@ create_swap_file() {
 remove_swap_file() {
     echo "Cleaning up temporary swap file..."
     
-    SWAP_FILE="/tmp/install_swap"
+    SWAP_FILE="/usr/data/install_swap"
     
     if [ -f "${SWAP_FILE}" ]; then
         # Deactivate swap if active
