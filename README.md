@@ -51,4 +51,4 @@ Enter password: `creality_2023`
 
 ## Need Help?
 
-If you have problems, check our [Troubleshooting Guide](https://github.com/Mariusjuvet1/creality-k1-setup/blob/main/Troubleshooting%20Guide%20for%20Creality%20K1%20and%20K1-Max%20Setup).
+If you have problems, check our [Troubleshooting Guide](https://github.com/carlwhittick/creality-k1-setup/blob/main/Troubleshooting%20Guide%20for%20Creality%20K1%20and%20K1-Max%20Setup).
