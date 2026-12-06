@@ -200,6 +200,10 @@ install_whl_files() {
     done
 }
 
+# Old pip can't build sdists with in-tree PEP 517 backends (e.g. PyYAML 6.0.3)
+echo "Upgrading pip..."
+python3 -m pip install --upgrade 'pip<25.1' || warn "Failed to upgrade pip"
+
 install_whl_files \
     "zipp-3.18.1-py3-none-any.whl" \
     "typing_extensions-4.11.0-py3-none-any.whl" \
