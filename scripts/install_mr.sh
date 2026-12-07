@@ -375,6 +375,9 @@ http {
     default_type application/octet-stream;
     sendfile on;
     keepalive_timeout 65;
+    # nginx defaults to 1MB; match Moonraker's max_upload_size so
+    # slicers can upload G-code through the UI ports
+    client_max_body_size 1024M;
 
     # Serve Fluidd on its own port
     server {
