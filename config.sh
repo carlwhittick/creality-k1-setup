@@ -16,6 +16,9 @@ mkdir -p "$TMPDIR"
 # Export TMPDIR to use during pip installations
 export TMPDIR="$TMPDIR"
 
+# Keep pip cache off the small root overlay
+export PIP_CACHE_DIR=/usr/data/tmp/pip-cache
+
 # Function to print and exit on error
 exit_on_error() {
     echo "$1"

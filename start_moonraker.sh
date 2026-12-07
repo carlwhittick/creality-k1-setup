@@ -5,6 +5,8 @@
 
 # Set up environment
 export PATH=$PATH:/opt/bin:/opt/sbin
+# Keep pip cache off the small root overlay
+export PIP_CACHE_DIR=/usr/data/tmp/pip-cache
 
 # Function to log messages
 log() {

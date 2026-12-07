@@ -95,6 +95,8 @@ mkdir -p "${MAINSAIL_DIR}"
 
 # Set TMPDIR for pip installations
 export TMPDIR="${TMPDIR}"
+# Keep pip cache off the small root overlay
+export PIP_CACHE_DIR=/usr/data/tmp/pip-cache
 
 # Path to Entware
 export PATH=$PATH:/opt/bin:/opt/sbin
@@ -470,6 +472,8 @@ create_moonraker_service() {
 
 # Set up environment
 export PATH=$PATH:/opt/bin:/opt/sbin
+# Keep pip cache off the small root overlay
+export PIP_CACHE_DIR=/usr/data/tmp/pip-cache
 
 # Function to log messages
 log() {
