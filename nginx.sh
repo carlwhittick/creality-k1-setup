@@ -7,7 +7,7 @@ R=https://raw.githubusercontent.com/carlwhittick/creality-k1-setup/main
 T=/usr/data/tmp/install_mr.sh
 F=/opt/etc/nginx/nginx.conf
 
-mkdir -p /usr/data/tmp
+mkdir -p /usr/data/tmp/nginx_body
 /opt/bin/curl -fsSL "$R/scripts/install_mr.sh" -o "$T" || exit 1
 cp "$F" "$F.bak" 2>/dev/null
 sed -n '/cat > \/opt\/etc\/nginx\/nginx.conf/,/^EOF/p' "$T" | sed '1d;$d' > "$F"

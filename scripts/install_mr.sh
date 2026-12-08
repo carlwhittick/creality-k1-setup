@@ -355,7 +355,7 @@ create_nginx_config() {
     print_status "Creating Nginx configuration"
     
     # Create Nginx directories
-    mkdir -p /opt/etc/nginx
+    mkdir -p /opt/etc/nginx /usr/data/tmp/nginx_body
     
     # Remove any existing nginx.conf
     log "Removing any existing nginx.conf"
@@ -378,6 +378,11 @@ http {
     # nginx defaults to 1MB; match Moonraker's max_upload_size so
     # slicers can upload G-code through the UI ports
     client_max_body_size 1024M;
+    # /opt sits on the ~97MB root overlay; the access log filled it with
+    # webcam snapshot polls, and full disk broke uploads (HTTP 500)
+    access_log off;
+    # Buffer uploads on /usr/data, not the root overlay
+    client_body_temp_path /usr/data/tmp/nginx_body;
 
     # Serve Fluidd on its own port
     server {
